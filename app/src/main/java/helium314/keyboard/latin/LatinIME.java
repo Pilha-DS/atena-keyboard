@@ -1567,6 +1567,9 @@ public class LatinIME extends InputMethodService implements
      */
     public boolean tryShowClipboardSuggestion() {
         if (!hasSuggestionStripView()) return false;
+        // The keyboard is on screen, so the IME may read the clipboard: this is
+        // the moment to forward whatever the user copied to the PC.
+        mClipboardHistoryManager.publishCurrentClip();
         View clipboardView = mClipboardHistoryManager.getClipboardSuggestionView(getCurrentInputEditorInfo(), mSuggestionStripView);
         if (clipboardView != null) {
             mSuggestionStripView.setExternalSuggestionView(clipboardView, false);

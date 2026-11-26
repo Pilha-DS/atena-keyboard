@@ -46,14 +46,24 @@ object AtenaClipboardBridge {
         lastPublished = text
         executor.execute {
             runCatching {
-                val auth = ensureToken() ?: return@execute
-                val body = JSONObject()
-                    .put("kind", "text")
-                    .put("text", text)
-                    .put("mimeType", "text/plain")
-                request("/v1/clipboard/publish", "POST", body.toString(), auth)
-            }.onFailure { Log.d(TAG, "publish failed: ${it.message}") }
+                Log.i(TAG, "publishing ${text.length} chars")
+                if (!send(text)) {
+                    // A cached token can go stale when the app is reinstalled or
+                    // the user applies a new one; fetch it again and retry once.
+                    token = ""
+                    if (!send(text)) Log.w(TAG, "publish refused by the sync app")
+                }
+            }.onFailure { Log.w(TAG, "publish failed: ${it.message}") }
         }
+    }
+
+    private fun send(text: String): Boolean {
+        val auth = ensureToken() ?: return false
+        val body = JSONObject()
+            .put("kind", "text")
+            .put("text", text)
+            .put("mimeType", "text/plain")
+        return request("/v1/clipboard/publish", "POST", body.toString(), auth) != null
     }
 
     /** Latest text items known by the app, newest first. */
@@ -113,7 +123,7 @@ object AtenaClipboardBridge {
             if (body != null) connection.outputStream.use { it.write(body.toByteArray()) }
             val code = connection.responseCode
             if (code !in 200..299) {
-                Log.d(TAG, "$method $path -> $code")
+                Log.w(TAG, "$method $path -> $code")
                 return null
             }
             connection.inputStream.bufferedReader().use { it.readText() }

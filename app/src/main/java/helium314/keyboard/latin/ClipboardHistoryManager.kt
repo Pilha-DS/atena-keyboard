@@ -64,7 +64,26 @@ class ClipboardHistoryManager(
         if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
             fetchPrimaryClip()
             dontShowCurrentSuggestion = false
+        } else {
+            // Phone -> PC must not depend on the local history setting.
+            publishCurrentClip()
         }
+    }
+
+    /**
+     * Sends the current clipboard text to the PC.
+     *
+     * Called when the keyboard becomes visible: a copy made while the keyboard
+     * was closed is still in the clipboard, and the IME is the only process
+     * Android lets read it.
+     */
+    fun publishCurrentClip() {
+        if (tempPrimaryClip || !this::clipboardManager.isInitialized) return
+        val clipData = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return
+        if (clipData.itemCount == 0) return
+        if (clipData.description?.hasMimeType("text/*") != true) return
+        val text = clipData.getItemAt(0)?.coerceToText(latinIME)?.toString().orEmpty()
+        if (text.isNotEmpty()) AtenaClipboardBridge.publish(text)
     }
 
     // todo for later
