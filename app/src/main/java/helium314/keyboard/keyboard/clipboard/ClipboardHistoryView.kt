@@ -10,6 +10,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.ImageButton
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
@@ -24,6 +25,7 @@ import helium314.keyboard.keyboard.PointerTracker
 import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.AtenaClipboardBridge
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -56,6 +58,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private lateinit var placeholderView: TextView
     private val toolbarKeys = mutableListOf<ImageButton>()
     private lateinit var clipboardAdapter: ClipboardAdapter
+    private var atenaStrip: LinearLayout? = null
 
     lateinit var keyboardActionListener: KeyboardActionListener
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
@@ -100,6 +103,21 @@ class ClipboardHistoryView @JvmOverloads constructor(
             clipboardLayoutParams.setListProperties(this)
             placeholderView = this@ClipboardHistoryView.placeholderView
         }
+        // "Atena" strip: what the PC copied, straight from the sync app on
+        // loopback. Tapping inserts the text like any other clip.
+        val strip = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            setPadding(0, 0, 0, 0)
+        }
+        atenaStrip = strip
+        val scroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
+            tag = ATENA_STRIP_TAG
+            addView(strip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+        addView(scroll, 0)
+
         val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip
         toolbarKeys.forEach {
             clipboardStrip.addView(it)
@@ -185,8 +203,40 @@ class ClipboardHistoryView @JvmOverloads constructor(
             setPadding(leftPadding, paddingTop, rightPadding, paddingBottom)
         }
 
+        refreshAtenaStrip()
+
         // absurd workaround so Android sets the correct color from stateList (depending on "activated")
         toolbarKeys.forEach { it.isEnabled = false; it.isEnabled = true }
+    }
+
+    private fun refreshAtenaStrip() {
+        AtenaClipboardBridge.fetchRecent(ATENA_STRIP_ITEMS) { clips ->
+            val strip = atenaStrip ?: return@fetchRecent
+            strip.removeAllViews()
+            val scroll = strip.parent as? View ?: return@fetchRecent
+            if (clips.isEmpty()) {
+                scroll.visibility = View.GONE
+                return@fetchRecent
+            }
+            scroll.visibility = View.VISIBLE
+            val colors = Settings.getValues().mColors
+            clips.forEach { clip ->
+                val chip = TextView(context).apply {
+                    text = clip.text.replace('\n', ' ').take(ATENA_CHIP_CHARS)
+                    maxLines = 1
+                    setPadding(ATENA_CHIP_PADDING, ATENA_CHIP_PADDING / 2,
+                        ATENA_CHIP_PADDING, ATENA_CHIP_PADDING / 2)
+                    setBackgroundResource(keyBackgroundId)
+                    setTextColor(colors.get(ColorType.TOOL_BAR_KEY))
+                    setOnClickListener {
+                        keyboardActionListener.onTextInput(clip.text)
+                        keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
+                    }
+                }
+                strip.addView(chip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+                    .also { it.marginEnd = ATENA_CHIP_PADDING / 2 })
+            }
+        }
     }
 
     fun stopClipboardHistory() {
@@ -253,4 +303,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
             clipboardAdapter.notifyDataSetChanged()
         }
     }
+
+    private companion object {
+        const val ATENA_STRIP_TAG = "atena-clip-strip"
+        const val ATENA_STRIP_ITEMS = 6
+        const val ATENA_CHIP_CHARS = 48
+        const val ATENA_CHIP_PADDING = 12
+    }
+
 }

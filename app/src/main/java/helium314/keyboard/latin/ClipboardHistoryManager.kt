@@ -82,6 +82,9 @@ class ClipboardHistoryManager(
             val content = clipItem.coerceToText(latinIME)
             if (TextUtils.isEmpty(content)) return
             clipboardDao?.addClip(timeStamp, false, content.toString())
+            // Phone -> PC: the IME is the one clipboard reader Android allows
+            // in the background. The app on loopback forwards it to the PC.
+            AtenaClipboardBridge.publish(content.toString())
         } else if (maySaveFromUri(clipItem.uri, latinIME)) {
             clipboardDao?.addClipUri(timeStamp, false, clipItem.uri, description, latinIME)
         }

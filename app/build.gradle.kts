@@ -1,4 +1,6 @@
 import com.android.build.api.variant.ApplicationVariant
+import java.io.FileInputStream
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -10,7 +12,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "helium314.keyboard"
+        // Fork lives side by side with the official HeliBoard: installing as
+        // helium314.keyboard would demand the upstream signing key on update.
+        applicationId = "dev.openappslabs.atena.keyboard"
         minSdk = 21
         targetSdk = 37
         versionCode = 4201
@@ -22,8 +26,32 @@ android {
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
 
+    // Release signing is local: the keystore lives outside the repo. Without
+    // local.properties the release variant stays unsigned (CI/debug still work).
+    signingConfigs {
+        create("atena") {
+            val propsFile = rootProject.file("local.properties")
+            if (propsFile.exists()) {
+                val props = Properties().apply { FileInputStream(propsFile).use { load(it) } }
+                val store = props.getProperty("storeFile")
+                if (!store.isNullOrBlank()) {
+                    storeFile = file(store)
+                    storePassword = props.getProperty("KEYSTORE_PASSWORD")
+                    keyAlias = props.getProperty("KEY_ALIAS")
+                    keyPassword = props.getProperty("KEY_PASSWORD")
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
+            val propsFile = rootProject.file("local.properties")
+            val hasKey = propsFile.exists() &&
+                FileInputStream(propsFile).use { stream ->
+                    Properties().apply { load(stream) }.getProperty("storeFile").isNullOrBlank().not()
+                }
+            if (hasKey) signingConfig = signingConfigs.getByName("atena")
             isMinifyEnabled = true
             isShrinkResources = false
             isDebuggable = false
