@@ -34,6 +34,7 @@ import android.view.inputmethod.InlineSuggestionsRequest;
 import android.view.inputmethod.InlineSuggestionsResponse;
 import android.view.inputmethod.InputMethodSubtype;
 
+import helium314.keyboard.latin.AtenaClipboardBridge;
 import helium314.keyboard.accessibility.AccessibilityUtils;
 import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.compat.EditorInfoCompatUtils;
@@ -1567,8 +1568,9 @@ public class LatinIME extends InputMethodService implements
      */
     public boolean tryShowClipboardSuggestion() {
         if (!hasSuggestionStripView()) return false;
-        // The keyboard is on screen, so the IME may read the clipboard: this is
-        // the moment to forward whatever the user copied to the PC.
+        // Opening the keyboard is a natural moment to nudge Atena Sync awake
+        // (ColorOS may have killed it) and to forward a pending clipboard copy.
+        AtenaClipboardBridge.INSTANCE.ensureSyncRunning(this);
         mClipboardHistoryManager.publishCurrentClip();
         View clipboardView = mClipboardHistoryManager.getClipboardSuggestionView(getCurrentInputEditorInfo(), mSuggestionStripView);
         if (clipboardView != null) {

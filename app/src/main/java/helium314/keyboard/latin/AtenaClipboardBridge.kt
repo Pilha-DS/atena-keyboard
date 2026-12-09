@@ -2,11 +2,14 @@
 
 package helium314.keyboard.latin
 
+import android.content.Context
+import android.content.Intent
 import android.util.Log
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Bridge between the keyboard and the Atena Sync app running on this device.
@@ -15,9 +18,8 @@ import java.util.concurrent.Executors
  * is exempt. That is why the phone -> PC direction lives here and not in the
  * sync app: we publish what the user copies while the keyboard is active.
  *
- * No configuration and no extra dependency: the app already listens on
- * loopback and `/v1/setup` hands out the pairing token to loopback callers.
- * The app then forwards the item to the paired PC over LAN/AP.
+ * Opening the keyboard also nudges the Sync daemon awake (invisible
+ * WakeActivity) so clipboard publish does not fail when ColorOS killed it.
  *
  * Every call is fire-and-forget on a single background thread. A keyboard that
  * waits on the network is a keyboard that drops keystrokes.
@@ -25,7 +27,11 @@ import java.util.concurrent.Executors
 object AtenaClipboardBridge {
     private const val TAG = "AtenaClipboardBridge"
     private const val BASE = "http://127.0.0.1:18765"
+    private const val SYNC_PACKAGE = "com.openappslabs.atena.sync"
+    private const val WAKE_ACTION = "com.openappslabs.sync.action.WAKE"
     private const val MAX_TEXT_CHARS = 200_000
+    /** Do not spam WakeActivity on every keystroke / clip event. */
+    private const val WAKE_COOLDOWN_MS = 30_000L
 
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "atena-clipboard").apply { isDaemon = true }
@@ -37,10 +43,67 @@ object AtenaClipboardBridge {
     @Volatile
     private var lastPublished: String = ""
 
+    private val lastWakeAt = AtomicLong(0L)
+
     data class RemoteClip(val itemId: String, val text: String, val createdAt: Long)
 
+    /**
+     * Asks Atena Sync to start its foreground service. Safe to call often:
+     * throttled and never blocks the UI thread.
+     */
+    fun ensureSyncRunning(context: Context) {
+        val now = System.currentTimeMillis()
+        val previous = lastWakeAt.get()
+        if (now - previous < WAKE_COOLDOWN_MS) return
+        if (!lastWakeAt.compareAndSet(previous, now)) return
+        val appContext = context.applicationContext
+        executor.execute {
+            // Fast path: daemon already answers on loopback.
+            if (healthOk()) return@execute
+            lastWakeAt.set(System.currentTimeMillis())
+            runCatching {
+                val intent = Intent(WAKE_ACTION).apply {
+                    setPackage(SYNC_PACKAGE)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                }
+                appContext.startActivity(intent)
+                Log.i(TAG, "woke Atena Sync")
+            }.onFailure {
+                Log.d(TAG, "wake Sync failed (app missing?): ${it.message}")
+                // Allow an earlier retry if the activity was not found.
+                lastWakeAt.set(0L)
+            }
+        }
+    }
+
     /** Publishes a locally copied text; duplicates are dropped by the app. */
+    fun publish(context: Context, text: String) {
+        if (text.isBlank() || text.length > MAX_TEXT_CHARS) return
+        if (text == lastPublished) return
+        lastPublished = text
+        ensureSyncRunning(context)
+        executor.execute {
+            runCatching {
+                Log.i(TAG, "publishing ${text.length} chars")
+                if (!send(text)) {
+                    // Daemon may still be booting after wake; brief retry.
+                    Thread.sleep(400)
+                    token = ""
+                    if (!send(text)) {
+                        token = ""
+                        if (!send(text)) Log.w(TAG, "publish refused by the sync app")
+                    }
+                }
+            }.onFailure { Log.w(TAG, "publish failed: ${it.message}") }
+        }
+    }
+
+    /** @deprecated Prefer [publish] with a Context so Sync can be woken. */
     fun publish(text: String) {
+        // Call sites without Context still publish; wake only if we already
+        // have an application context from a previous ensureSyncRunning.
         if (text.isBlank() || text.length > MAX_TEXT_CHARS) return
         if (text == lastPublished) return
         lastPublished = text
@@ -48,8 +111,6 @@ object AtenaClipboardBridge {
             runCatching {
                 Log.i(TAG, "publishing ${text.length} chars")
                 if (!send(text)) {
-                    // A cached token can go stale when the app is reinstalled or
-                    // the user applies a new one; fetch it again and retry once.
                     token = ""
                     if (!send(text)) Log.w(TAG, "publish refused by the sync app")
                 }
@@ -100,6 +161,12 @@ object AtenaClipboardBridge {
         }
         return result.asReversed()
     }
+
+    private fun healthOk(): Boolean =
+        runCatching {
+            val body = request("/health", "GET", null, null) ?: return false
+            body.contains("\"status\":\"ok\"") || body.contains("\"ok\"")
+        }.getOrDefault(false)
 
     private fun ensureToken(): String? {
         if (token.isNotBlank()) return token

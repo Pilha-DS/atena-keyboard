@@ -12,9 +12,12 @@
     <color name="key_background_normal_lxx_light_border">#FFFFFF</color>
     <color name="key_background_functional_lxx_light_border">#CCCED5</color>
 
-    <color name="highlight_color_lxx_dark">#5E97F6</color>
-    <color name="gesture_trail_color_lxx_dark">#5E97F6</color>
-    <color name="gesture_trail_color_lxx_light">#1A73E8</color>
+    <!-- Atena identity: the default LXX highlight and gesture trail use the
+         ecosystem amber. The bright tone works on the dark keys, the deep tone
+         on the light ones; users can still pick another keyboard theme. -->
+    <color name="highlight_color_lxx_dark">#F0B429</color>
+    <color name="gesture_trail_color_lxx_dark">#F0B429</color>
+    <color name="gesture_trail_color_lxx_light">#8A5A00</color>
     <color name="key_text_inactive_color_lxx_light">#B337474F</color>
     <color name="highlight_color_holo_white">#FFF0F0F0</color>
     <color name="key_text_inactivated_color_holo">#66E0E4E5</color>
@@ -64,7 +67,7 @@
     <color name="foreground">#000</color>
     <color name="foreground_weak">#555</color>
     <color name="toast_background">#666666</color>
-    <color name="highlight_color_lxx_light">#1A73E8</color> <!-- todo: remove / replace with accent? -->
+    <color name="highlight_color_lxx_light">#8A5A00</color> <!-- todo: remove / replace with accent? -->
     <color name="keyboard_background">@color/keyboard_background_light</color>
 
     <!-- Actually used keyboard default background colors -->
