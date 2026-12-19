@@ -18,6 +18,22 @@
     <color name="highlight_color_lxx_dark">#F0B429</color>
     <color name="gesture_trail_color_lxx_dark">#F0B429</color>
     <color name="gesture_trail_color_lxx_light">#8A5A00</color>
+
+    <!-- Atena keyboard palette, from documents/Atena-Layout-Cores.md.
+         Fixed light/dark pairs so the built-in Atena themes do not depend on
+         the system night mode. -->
+    <color name="atena_light_background">#FCFCFC</color>
+    <color name="atena_light_key">#EFF0F1</color>
+    <color name="atena_light_key_functional">#E4E6E9</color>
+    <color name="atena_light_key_text">#232629</color>
+    <color name="atena_light_key_hint">#5A5E63</color>
+    <color name="atena_light_accent">#8A5A00</color>
+    <color name="atena_dark_background">#101218</color>
+    <color name="atena_dark_key">#191C24</color>
+    <color name="atena_dark_key_functional">#21242D</color>
+    <color name="atena_dark_key_text">#E8F0F1</color>
+    <color name="atena_dark_key_hint">#8D9EA3</color>
+    <color name="atena_dark_accent">#F0B429</color>
     <color name="key_text_inactive_color_lxx_light">#B337474F</color>
     <color name="highlight_color_holo_white">#FFF0F0F0</color>
     <color name="key_text_inactivated_color_holo">#66E0E4E5</color>

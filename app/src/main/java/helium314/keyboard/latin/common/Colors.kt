@@ -380,6 +380,7 @@ class DefaultColors (
     private val suggestionText: Int = keyText,
     private val spaceBarText: Int = keyHintText,
     private val gesture: Int = accent,
+    private val suggestionHighlight: Int = suggestionText,
     private var keyboardBackground: Drawable? = null,
 ) : Colors {
     private val navBar: Int
@@ -493,7 +494,8 @@ class DefaultColors (
         ACTION_KEY_POPUP_KEYS_BACKGROUND -> if (themeStyle == STYLE_HOLO) adjustedBackground else accent
         STRIP_BACKGROUND -> if (!hasKeyBorders && themeStyle == STYLE_MATERIAL) adjustedBackground else background
         NAVIGATION_BAR -> navBar
-        SUGGESTION_AUTO_CORRECT, EMOJI_CATEGORY, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY, ONE_HANDED_MODE_BUTTON -> suggestionText
+        SUGGESTION_AUTO_CORRECT -> suggestionHighlight
+        EMOJI_CATEGORY, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY, ONE_HANDED_MODE_BUTTON -> suggestionText
         MORE_SUGGESTIONS_HINT, SUGGESTED_WORD, SUGGESTION_TYPED_WORD, SUGGESTION_VALID_WORD -> adjustedSuggestionText
         ACTION_KEY_ICON -> Color.WHITE
     }

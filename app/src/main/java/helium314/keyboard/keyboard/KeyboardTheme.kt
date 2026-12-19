@@ -47,8 +47,11 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val STYLE_MATERIAL = "Material"
         const val STYLE_HOLO = "Holo"
         const val STYLE_ROUNDED = "Rounded"
+        const val STYLE_ATENA = "Atena"
 
         // new themes that are just colors
+        const val THEME_ATENA_LIGHT = "atena_light"
+        const val THEME_ATENA_DARK = "atena_dark"
         const val THEME_LIGHT = "light"
         const val THEME_HOLO_WHITE = "holo_white"
         const val THEME_DARK = "dark"
@@ -66,6 +69,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         const val THEME_SAND = "sand"
         const val THEME_VIOLETTE = "violette"
         fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
+            if (!isNight) THEME_ATENA_LIGHT else null, THEME_ATENA_DARK,
             if (!isNight) THEME_LIGHT else null, THEME_DARK,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) THEME_DYNAMIC else null,
             if (prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == STYLE_HOLO) THEME_HOLO_WHITE else null,
@@ -82,7 +86,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             if (!isNight) THEME_SAND else null,
             THEME_VIOLETTE
         )
-        val STYLES = arrayOf(STYLE_MATERIAL, STYLE_HOLO, STYLE_ROUNDED)
+        val STYLES = arrayOf(STYLE_ATENA, STYLE_MATERIAL, STYLE_HOLO, STYLE_ROUNDED)
 
         // These should be aligned with Keyboard.themeId and Keyboard.Case.keyboardTheme
         // attributes' values in attrs.xml.
@@ -91,6 +95,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         private const val THEME_ID_LXX_BASE_BORDER = 2
         private const val THEME_ID_ROUNDED_BASE = 3
         private const val THEME_ID_ROUNDED_BASE_BORDER = 4
+        private const val THEME_ID_ATENA_BASE = 5
         private const val DEFAULT_THEME_ID = THEME_ID_LXX_BASE
 
         private val KEYBOARD_THEMES = arrayOf(
@@ -98,7 +103,8 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             KeyboardTheme(THEME_ID_LXX_BASE, R.style.KeyboardTheme_LXX_Base),
             KeyboardTheme(THEME_ID_LXX_BASE_BORDER, R.style.KeyboardTheme_LXX_Base_Border),
             KeyboardTheme(THEME_ID_ROUNDED_BASE, R.style.KeyboardTheme_Rounded_Base),
-            KeyboardTheme(THEME_ID_ROUNDED_BASE_BORDER, R.style.KeyboardTheme_Rounded_Base_Border)
+            KeyboardTheme(THEME_ID_ROUNDED_BASE_BORDER, R.style.KeyboardTheme_Rounded_Base_Border),
+            KeyboardTheme(THEME_ID_ATENA_BASE, R.style.KeyboardTheme_Atena_Base)
         )
 
         // named colors, with names from old settings
@@ -121,13 +127,15 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             val matchingId = when (style) {
                 STYLE_HOLO -> THEME_ID_HOLO_BASE
                 STYLE_ROUNDED -> if (borders) THEME_ID_ROUNDED_BASE_BORDER else THEME_ID_ROUNDED_BASE
+                STYLE_ATENA -> THEME_ID_ATENA_BASE
                 else -> if (borders) THEME_ID_LXX_BASE_BORDER else THEME_ID_LXX_BASE
             }
             return KEYBOARD_THEMES.firstOrNull { it.themeId == matchingId } ?: KEYBOARD_THEMES[DEFAULT_THEME_ID]
         }
 
         fun getThemeActionAndEmojiKeyLabelFlags(themeId: Int): Int {
-            return if (themeId == THEME_ID_LXX_BASE || themeId == THEME_ID_ROUNDED_BASE) Key.LABEL_FLAGS_KEEP_BACKGROUND_ASPECT_RATIO else 0
+            return if (themeId == THEME_ID_LXX_BASE || themeId == THEME_ID_ROUNDED_BASE || themeId == THEME_ID_ATENA_BASE)
+                Key.LABEL_FLAGS_KEEP_BACKGROUND_ASPECT_RATIO else 0
         }
 
         @JvmStatic
@@ -152,6 +160,33 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage)
                     else getThemeColors(THEME_LIGHT, themeStyle, context, prefs, isNight)
                 }
+                // Atena themes: ink surfaces + amber signature from the ecosystem palette.
+                THEME_ATENA_LIGHT -> DefaultColors(
+                    themeStyle,
+                    hasBorders,
+                    ContextCompat.getColor(context, R.color.atena_light_accent),
+                    ContextCompat.getColor(context, R.color.atena_light_background),
+                    ContextCompat.getColor(context, R.color.atena_light_key),
+                    ContextCompat.getColor(context, R.color.atena_light_key_functional),
+                    ContextCompat.getColor(context, R.color.atena_light_key),
+                    ContextCompat.getColor(context, R.color.atena_light_key_text),
+                    ContextCompat.getColor(context, R.color.atena_light_key_hint),
+                    suggestionHighlight = ContextCompat.getColor(context, R.color.atena_light_accent),
+                    keyboardBackground = backgroundImage
+                )
+                THEME_ATENA_DARK -> DefaultColors(
+                    themeStyle,
+                    hasBorders,
+                    ContextCompat.getColor(context, R.color.atena_dark_accent),
+                    ContextCompat.getColor(context, R.color.atena_dark_background),
+                    ContextCompat.getColor(context, R.color.atena_dark_key),
+                    ContextCompat.getColor(context, R.color.atena_dark_key_functional),
+                    ContextCompat.getColor(context, R.color.atena_dark_key),
+                    ContextCompat.getColor(context, R.color.atena_dark_key_text),
+                    ContextCompat.getColor(context, R.color.atena_dark_key_hint),
+                    suggestionHighlight = ContextCompat.getColor(context, R.color.atena_dark_accent),
+                    keyboardBackground = backgroundImage
+                )
                 THEME_LIGHT -> DefaultColors(
                     themeStyle,
                     hasBorders,
@@ -362,7 +397,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 determineUserColor(colorSettings, context, COLOR_SUGGESTION_TEXT, isNight),
                 determineUserColor(colorSettings, context, COLOR_SPACEBAR_TEXT, isNight),
                 determineUserColor(colorSettings, context, COLOR_GESTURE, isNight),
-                backgroundImage,
+                keyboardBackground = backgroundImage,
             )
         }
 
